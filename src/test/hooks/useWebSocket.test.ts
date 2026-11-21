@@ -119,7 +119,7 @@ describe('useWebSocket', () => {
     expect(e.powerW).toBe(150);
   });
 
-  it('opens and clears a gas alarm, notifying once on open', async () => {
+  it('opens and clears a gas alarm without creating a local notification', async () => {
     const { useWebSocket } = await import('@hooks/useWebSocket');
     renderHook(() => useWebSocket());
     await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
@@ -127,10 +127,25 @@ describe('useWebSocket', () => {
     const alarm = { id: 'a1', deviceId: 'g1', kind: 'GAS_MQ2', level: 'CRITICAL', value: 1900, peakValue: 1900, threshold: 1800, startedAt: '' };
     act(() => { fireEvent('sensor:alarm', { state: 'opened', alarm, deviceId: 'g1' }); });
     expect(useTelemetryStore.getState().alarms['g1']?.level).toBe('CRITICAL');
-    expect(useUIStore.getState().notifications.some((n) => n.type === NotificationType.ERROR)).toBe(true);
+    // A notificação do alarme é do backend (notification:new), não do navegador.
+    expect(useUIStore.getState().notifications).toHaveLength(0);
 
     act(() => { fireEvent('sensor:alarm', { state: 'cleared', alarm: { ...alarm, clearedAt: 'x' }, deviceId: 'g1' }); });
     expect(useTelemetryStore.getState().alarms['g1']).toBeUndefined();
+  });
+
+  it('adds backend notifications once, even if delivered twice', async () => {
+    const { useWebSocket } = await import('@hooks/useWebSocket');
+    renderHook(() => useWebSocket());
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+
+    const notification = { id: 'n1', userId: 'u1', type: NotificationType.ERROR, title: 'Alarme', message: 'm', read: false, createdAt: new Date().toISOString() };
+    act(() => {
+      fireEvent('notification:new', notification);
+      fireEvent('notification:new', notification);
+    });
+    expect(useUIStore.getState().notifications.map((n) => n.id)).toEqual(['n1']);
+    expect(useUIStore.getState().unreadCount).toBe(1);
   });
 
   it('tracks room occupancy and sensor readings', async () => {

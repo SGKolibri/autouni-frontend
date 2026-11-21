@@ -766,6 +766,21 @@ class ApiService {
     return response.data;
   }
 
+  async getAlarmSettings() {
+    const response = await this.api.get<{ reminderMinutes: number }>("/sensors/alarm-settings");
+    return response.data;
+  }
+
+  async updateAlarmSettings(data: { reminderMinutes: number }) {
+    const response = await this.api.put<{ reminderMinutes: number }>("/sensors/alarm-settings", data);
+    return response.data;
+  }
+
+  async deleteAllMyNotifications() {
+    const response = await this.api.delete<{ count: number }>("/notifications/me");
+    return response.data;
+  }
+
   async deleteNotification(id: string) {
     const response = await this.api.delete<{ message: string }>(
       `/notifications/${id}`,

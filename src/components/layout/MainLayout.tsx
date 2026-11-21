@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -22,6 +22,8 @@ import {
 } from '@mui/icons-material';
 import { useAuthStore } from '@store/authStore';
 import { useUIStore } from '@store/uiStore';
+import { useWebSocket } from '@hooks/useWebSocket';
+import apiService from '@services/api';
 import Sidebar from './Sidebar';
 import NotificationDrawer from './NotificationDrawer';
 
@@ -30,6 +32,19 @@ const DRAWER_WIDTH = 240;
 const MainLayout = () => {
   const theme = useTheme();
   const navigate = useNavigate();
+
+  // Socket único para toda a área autenticada: o layout não desmonta ao trocar
+  // de página, então a conexão sobrevive à navegação.
+  useWebSocket();
+
+  // Histórico salvo no backend; as novas chegam por WebSocket (notification:new).
+  const setNotifications = useUIStore((state) => state.setNotifications);
+  useEffect(() => {
+    apiService
+      .getMyNotifications()
+      .then(setNotifications)
+      .catch(() => {});
+  }, [setNotifications]);
   
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);

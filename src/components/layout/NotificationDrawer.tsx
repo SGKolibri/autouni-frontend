@@ -32,8 +32,10 @@ import {
   NotificationsActive,
   OpenInNew,
   DoneAll,
+  ClearAll,
 } from '@mui/icons-material';
 import { useUIStore } from '@store/uiStore';
+import apiService from '@services/api';
 import { NotificationType } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -56,9 +58,30 @@ const NotificationDrawer = () => {
   const notificationDrawerOpen = useUIStore((state) => state.notificationDrawerOpen);
   const setNotificationDrawerOpen = useUIStore((state) => state.setNotificationDrawerOpen);
   const notifications = useUIStore((state) => state.notifications);
-  const markNotificationAsRead = useUIStore((state) => state.markNotificationAsRead);
-  const markAllNotificationsAsRead = useUIStore((state) => state.markAllNotificationsAsRead);
-  const removeNotification = useUIStore((state) => state.removeNotification);
+  const markLocalAsRead = useUIStore((state) => state.markNotificationAsRead);
+  const markAllLocalAsRead = useUIStore((state) => state.markAllNotificationsAsRead);
+  const removeLocal = useUIStore((state) => state.removeNotification);
+  const clearLocal = useUIStore((state) => state.clearNotifications);
+
+  // Atualiza o painel na hora e sincroniza com o backend. Avisos gerados só no
+  // navegador (ex.: dispositivo offline) não existem lá, então o erro é ignorado.
+  const sync = (request: Promise<unknown>) => request.catch(() => {});
+  const markNotificationAsRead = (id: string) => {
+    markLocalAsRead(id);
+    sync(apiService.markNotificationAsRead(id));
+  };
+  const markAllNotificationsAsRead = () => {
+    markAllLocalAsRead();
+    sync(apiService.markAllNotificationsAsRead());
+  };
+  const removeNotification = (id: string) => {
+    removeLocal(id);
+    sync(apiService.deleteNotification(id));
+  };
+  const clearNotifications = () => {
+    clearLocal();
+    sync(apiService.deleteAllMyNotifications());
+  };
   const preferences = useUIStore((state) => state.notificationPreferences);
   const setNotificationPreferences = useUIStore((state) => state.setNotificationPreferences);
 
@@ -130,13 +153,6 @@ const NotificationDrawer = () => {
                 <FilterList fontSize="small" />
               </IconButton>
             </Tooltip>
-            {unreadCount > 0 && (
-              <Tooltip title="Marcar todas como lidas">
-                <IconButton size="small" onClick={markAllNotificationsAsRead}>
-                  <DoneAll fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
             <IconButton onClick={() => setNotificationDrawerOpen(false)} size="small">
               <Close />
             </IconButton>
@@ -213,6 +229,28 @@ const NotificationDrawer = () => {
             </Stack>
           </Box>
         </Collapse>
+
+        {/* Bulk actions */}
+        {notifications.length > 0 && (
+          <Box sx={{ px: 1, py: 0.5, display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Button
+              size="small"
+              startIcon={<DoneAll fontSize="small" />}
+              onClick={markAllNotificationsAsRead}
+              disabled={unreadCount === 0}
+            >
+              Marcar todas como lidas
+            </Button>
+            <Button
+              size="small"
+              color="error"
+              startIcon={<ClearAll fontSize="small" />}
+              onClick={clearNotifications}
+            >
+              Remover todas
+            </Button>
+          </Box>
+        )}
 
         {/* Notification List */}
         <Box sx={{ flexGrow: 1, overflow: 'auto' }}>

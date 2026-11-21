@@ -21,6 +21,7 @@ import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { useQuery } from "@tanstack/react-query";
 import apiService from "@services/api";
 import { User } from "@/types";
+import AlarmReminderSettings from "./AlarmReminderSettings";
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -133,6 +134,10 @@ const SettingsPage = () => {
             <Typography variant="h6" fontWeight={600} gutterBottom>
               Configurações de Notificações
             </Typography>
+
+            <Box sx={{ mt: 2, mb: 4 }}>
+              <AlarmReminderSettings />
+            </Box>
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mt: 2 }}>
               <Box>

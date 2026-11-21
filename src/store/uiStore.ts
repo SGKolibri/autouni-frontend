@@ -40,9 +40,11 @@ interface UIState {
   toggleSidebarCollapse: () => void;
 
   addNotification: (notification: Notification) => void;
+  setNotifications: (notifications: Notification[]) => void;
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
   removeNotification: (id: string) => void;
+  clearNotifications: () => void;
   toggleNotificationDrawer: () => void;
   setNotificationDrawerOpen: (open: boolean) => void;
   setNotificationPreferences: (prefs: Partial<NotificationPreferences>) => void;
@@ -85,10 +87,17 @@ export const useUIStore = create<UIState>()(
         set((state) => {
           const enabled = state.notificationPreferences.enabledTypes.includes(notification.type);
           if (!enabled) return state;
+          if (state.notifications.some((n) => n.id === notification.id)) return state;
           return {
             notifications: [notification, ...state.notifications].slice(0, 100),
             unreadCount: notification.read ? state.unreadCount : state.unreadCount + 1,
           };
+        }),
+
+      setNotifications: (notifications) =>
+        set({
+          notifications: notifications.slice(0, 100),
+          unreadCount: notifications.slice(0, 100).filter((n) => !n.read).length,
         }),
 
       markNotificationAsRead: (id) =>
@@ -117,6 +126,8 @@ export const useUIStore = create<UIState>()(
             unreadCount: notif && !notif.read ? Math.max(0, state.unreadCount - 1) : state.unreadCount,
           };
         }),
+
+      clearNotifications: () => set({ notifications: [], unreadCount: 0 }),
 
       toggleNotificationDrawer: () =>
         set((state) => ({ notificationDrawerOpen: !state.notificationDrawerOpen })),

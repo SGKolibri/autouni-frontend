@@ -19,7 +19,6 @@ import {
   Pie,
 } from "recharts";
 import KPICard from "@components/common/KPICard";
-import { useWebSocket } from "@hooks/useWebSocket";
 import apiService from "@services/api";
 import EnergyChart from "@components/charts/EnergyChart";
 import DeviceStatusPieChart from "@components/charts/DeviceStatusPieChart";
@@ -56,8 +55,6 @@ const BUILDING_BAR_COLORS = [
 ];
 
 const DashboardPage = () => {
-  useWebSocket();
-
   const { data: deviceStats, isLoading: statsLoading } = useQuery({
     queryKey: ["devices", "stats"],
     queryFn: () => apiService.getDeviceStats(),

@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useDeviceStore } from '@store/deviceStore';
 import { useUIStore } from '@store/uiStore';
-import { DeviceUpdateMessage, NotificationType, SensorAlarm, SensorKind } from '@/types';
+import { DeviceUpdateMessage, Notification, NotificationType, SensorAlarm, SensorKind } from '@/types';
 import { useTelemetryStore } from '@store/telemetryStore';
 
 interface EnergyUpdateMessage {
@@ -179,22 +179,13 @@ export const useWebSocket = () => {
         value: alarm.value,
         threshold: alarm.threshold,
       });
-      if (state === 'opened' || state === 'escalated') {
-        const name = useDeviceStore.getState().devices[deviceId]?.name ?? 'sensor';
-        const title = alarm.level === 'CRITICAL' ? 'Alarme de gás' : 'Aviso de gás';
-        const body = `${name}: leitura ${alarm.value} acima do limite ${alarm.threshold}`;
-        addNotification({
-          id: `alarm-${alarm.id}-${state}`,
-          userId: 'system',
-          type: alarm.level === 'CRITICAL' ? NotificationType.ERROR : NotificationType.WARNING,
-          title,
-          message: body,
-          read: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        });
-        sendPushNotification(title, body);
-      }
+      // A notificação do alarme vem do backend, salva, via `notification:new`.
+    });
+
+    // ── Notificações salvas no backend (alarmes, relatórios, etc.) ────────
+    socketRef.current.on('notification:new', (notification: Notification) => {
+      addNotification(notification);
+      sendPushNotification(notification.title, notification.message);
     });
 
     socketRef.current.on('room:occupancy', (message: { roomId: string; occupied: boolean; timestamp: string }) => {
