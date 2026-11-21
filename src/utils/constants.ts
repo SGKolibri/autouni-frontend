@@ -20,11 +20,14 @@ export const TIME_FORMAT = 'HH:mm';
 
 // WebSocket Events
 export const WS_EVENTS = {
-  DEVICE_UPDATE: 'device:update',
+  // Exatamente os eventos que o backend emite (sala da organização).
   DEVICE_STATUS: 'device:status',
   DEVICE_ONLINE: 'device:online',
-  ENERGY_ALERT: 'energy:alert',
-  NOTIFICATION: 'notification',
+  NODE_ONLINE: 'node:online',
+  ENERGY_UPDATE: 'energy:update',
+  SENSOR_UPDATE: 'sensor:update',
+  SENSOR_ALARM: 'sensor:alarm',
+  ROOM_OCCUPANCY: 'room:occupancy',
 } as const;
 
 // Device Types

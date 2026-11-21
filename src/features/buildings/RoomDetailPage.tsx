@@ -32,7 +32,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiService from "@services/api";
 import { Device, DeviceType, DeviceStatus, DeviceControlResponse, Room } from "@/types";
 import { useDeviceStore } from "@store/deviceStore";
-import { normalizeDeviceStatus } from "@utils/device";
+import { isDeviceOnline, normalizeDeviceStatus } from "@utils/device";
+import DeviceTelemetry from "./DeviceTelemetry";
+import RoomOccupancyChip from "./RoomOccupancyChip";
 import RoomDialog from "./RoomDialog";
 import ConfirmDialog from "@components/common/ConfirmDialog";
 
@@ -155,15 +157,6 @@ const RoomDetailPage = () => {
     return <Box sx={{ p: 3 }}>Carregando...</Box>;
   }
 
-  // Calcular se dispositivo está "online" baseado em lastSeen (últimas 5 minutos)
-  const isDeviceOnline = (device: Device) => {
-    if (!device.lastSeen) return false;
-    const lastSeenDate = new Date(device.lastSeen);
-    const now = new Date();
-    const diffMinutes = (now.getTime() - lastSeenDate.getTime()) / 1000 / 60;
-    return diffMinutes <= 5; // Online se visto nos últimos 5 minutos
-  };
-
   return (
     <Box>
       {/* Breadcrumbs */}
@@ -217,6 +210,7 @@ const RoomDetailPage = () => {
               <Typography variant="body1" color="text.secondary" fontWeight={500}>
                 Sala {room.name}
               </Typography>
+              <RoomOccupancyChip roomId={room.id} />
             </Box>
             <Box sx={{ display: "flex", gap: 1, alignSelf: "flex-start" }}>
               <IconButton
@@ -425,6 +419,8 @@ const RoomDetailPage = () => {
                   />
                   <Chip label={device.status} size="small" variant="outlined" />
                 </Box>
+
+                <DeviceTelemetry device={device} />
 
                 {/* Device Metadata */}
                 {device.metadata && (

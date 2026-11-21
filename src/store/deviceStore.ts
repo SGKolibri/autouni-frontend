@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { Device, DeviceStatus } from '@/types';
+import { isDeviceOnline } from '@utils/device';
 
 interface DeviceState {
   devices: Record<string, Device>; // deviceId -> Device
@@ -61,7 +62,6 @@ export const useDeviceStore = create<DeviceState>((set, get) => ({
 
   removeDevice: (deviceId) =>
     set((state) => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { [deviceId]: removed, ...rest } = state.devices;
       return { devices: rest };
     }),
@@ -103,7 +103,7 @@ export const useDeviceStore = create<DeviceState>((set, get) => ({
     Object.values(get().devices).filter((device) => device.roomId === roomId),
 
   getOnlineDevices: () =>
-    Object.values(get().devices).filter((device) => device.status !== DeviceStatus.OFF),
+    Object.values(get().devices).filter(isDeviceOnline),
 
   getActiveDevices: () =>
     Object.values(get().devices).filter(

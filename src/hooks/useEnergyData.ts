@@ -83,36 +83,13 @@ export const useEnergyData = (options: UseEnergyDataOptions = {}) => {
     refetchInterval,
   });
 
-  // Fetch real-time power consumption
-  const {
-    data: realtime,
-    isLoading: realtimeLoading,
-    error: realtimeError,
-  } = useQuery({
-    queryKey: ["energy", "realtime", level, id],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-
-      if (level !== "general" && id) {
-        params.append("level", level);
-        params.append("id", id);
-      }
-
-      const response = await apiService.get<{
-        power: number;
-        timestamp: string;
-      }>(`/energy/realtime?${params.toString()}`);
-      return response.data;
-    },
-    enabled,
-    refetchInterval: 5000, // 5 seconds for realtime
-  });
+  // Potência em tempo real vem do WebSocket (`energy:update`, ver
+  // useTelemetryStore); o backend não tem rota HTTP de "realtime".
 
   return {
     stats,
     history,
-    realtime,
-    isLoading: statsLoading || historyLoading || realtimeLoading,
-    error: statsError || historyError || realtimeError,
+    isLoading: statsLoading || historyLoading,
+    error: statsError || historyError,
   };
 };

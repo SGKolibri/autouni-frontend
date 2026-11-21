@@ -109,7 +109,14 @@ export interface Device {
   status: DeviceStatus;
   mqttTopic?: string;
   metadata?: any; // JSON field from Prisma - pode conter brand, power, etc
+  // Alcançabilidade, mantida pelo backend (mensagens MQTT e LWT do nó).
+  // É o único critério de "online" do frontend.
+  online?: boolean;
   lastSeen?: string;
+  nodeId?: string | null;
+  channel?: DeviceChannel | null;
+  intensity?: number | null;
+  temperature?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -132,13 +139,59 @@ export enum DeviceStatus {
 }
 
 // Energy Monitoring Types
+export enum DeviceChannel {
+  RELAY = 'RELAY',
+  DIMMER = 'DIMMER',
+  IR = 'IR',
+  ENERGY_METER = 'ENERGY_METER',
+  GAS_MQ2 = 'GAS_MQ2',
+  GAS_MQ135 = 'GAS_MQ135',
+  PIR = 'PIR',
+}
+
 export interface EnergyReading {
   id: string;
   deviceId: string;
-  valueWh: number; // Wh (watts-hour at moment)
-  voltage?: number; // Volts (optional)
-  current?: number; // Amperes (optional)
+  energyWh: number; // energia do intervalo desde a leitura anterior (Wh)
+  energyTotalWh?: number | null; // contador acumulado do medidor (Wh)
+  powerW?: number | null; // potência instantânea (W)
+  voltage?: number | null; // V
+  current?: number | null; // A
+  frequency?: number | null; // Hz
+  powerFactor?: number | null;
   timestamp: string;
+}
+
+export type SensorKind = 'GAS_MQ2' | 'GAS_MQ135' | 'MOTION';
+export type AlarmLevel = 'WARNING' | 'CRITICAL';
+
+export interface SensorReading {
+  deviceId: string;
+  kind: SensorKind;
+  value: number;
+  unit?: string | null;
+  timestamp: string;
+}
+
+export interface SensorAlarm {
+  id: string;
+  deviceId: string;
+  kind: SensorKind;
+  level: AlarmLevel;
+  value: number;
+  peakValue: number;
+  threshold: number;
+  startedAt: string;
+  clearedAt?: string | null;
+  acknowledgedAt?: string | null;
+}
+
+export interface RoomSensorSnapshot {
+  roomId: string;
+  occupied: boolean;
+  lastMotionAt?: string | null;
+  vacancyTimeoutSec: number;
+  latest: SensorReading[];
 }
 
 export interface EnergyStats {

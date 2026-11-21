@@ -2,7 +2,34 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useDeviceStore } from '@store/deviceStore';
 import { useUIStore } from '@store/uiStore';
-import { DeviceUpdateMessage, WebSocketMessage, NotificationType } from '@/types';
+import { DeviceUpdateMessage, NotificationType, SensorAlarm, SensorKind } from '@/types';
+import { useTelemetryStore } from '@store/telemetryStore';
+
+interface EnergyUpdateMessage {
+  deviceId: string;
+  power: number | null;
+  energy: number | null;
+  voltage?: number | null;
+  current?: number | null;
+  frequency?: number | null;
+  powerFactor?: number | null;
+  timestamp: string;
+}
+
+interface SensorUpdateMessage {
+  deviceId: string;
+  roomId: string;
+  kind: SensorKind;
+  value: number;
+  unit?: string | null;
+  timestamp: string;
+}
+
+interface SensorAlarmMessage {
+  state: 'opened' | 'escalated' | 'cleared' | 'acknowledged';
+  alarm: SensorAlarm;
+  deviceId: string;
+}
 import { normalizeDeviceStatus } from '@utils/device';
 
 const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3001';
@@ -26,7 +53,6 @@ export const useWebSocket = () => {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [wsError, setWsError] = useState<string | null>(null);
 
-  const updateDevice = useDeviceStore((state) => state.updateDevice);
   const updateDeviceStatus = useDeviceStore((state) => state.updateDeviceStatus);
   const updateDeviceOnline = useDeviceStore((state) => state.updateDeviceOnline);
   const setWsConnected = useDeviceStore((state) => state.setWsConnected);
@@ -82,28 +108,19 @@ export const useWebSocket = () => {
     });
 
     // ── Dispositivos ──────────────────────────────────────────────────────
-    socketRef.current.on('device:update', (message: DeviceUpdateMessage) => {
-      const { deviceId, status, online, intensity, temperature } = message;
-      const updates: Partial<DeviceUpdateMessage> = {};
-      if (status !== undefined) updates.status = normalizeDeviceStatus(status);
-      if (online !== undefined) updates.online = online;
-      if (intensity !== undefined) updates.intensity = intensity;
-      if (temperature !== undefined) updates.temperature = temperature;
-      updateDevice(deviceId, updates);
-    });
-
     socketRef.current.on('device:status', (message: DeviceUpdateMessage) => {
       if (message.status) {
         updateDeviceStatus(message.deviceId, normalizeDeviceStatus(message.status));
       }
     });
 
-    socketRef.current.on('device:online', (message: { deviceId: string; online: boolean; name?: string }) => {
+    socketRef.current.on('device:online', (message: { deviceId: string; online: boolean }) => {
       updateDeviceOnline(message.deviceId, message.online);
 
       if (!message.online) {
         const title = 'Dispositivo Offline';
-        const body = `O dispositivo ${message.name || message.deviceId} está offline`;
+        const name = useDeviceStore.getState().devices[message.deviceId]?.name;
+        const body = `O dispositivo ${name || message.deviceId} está offline`;
         addNotification({
           id: `offline-${message.deviceId}-${Date.now()}`,
           userId: 'system',
@@ -119,43 +136,75 @@ export const useWebSocket = () => {
     });
 
     // ── Energia em tempo real ─────────────────────────────────────────────
-    socketRef.current.on('energy:update', (message: { power: number; energy: number; timestamp: string; deviceId?: string }) => {
-      updateRealtimeEnergy(message);
+    // `power` = potência instantânea (W); `energy` = energia do intervalo (Wh).
+    socketRef.current.on('energy:update', (message: EnergyUpdateMessage) => {
+      updateRealtimeEnergy({
+        power: message.power ?? 0,
+        energy: message.energy ?? 0,
+        timestamp: message.timestamp,
+        deviceId: message.deviceId,
+      });
+      useTelemetryStore.getState().setEnergy(message.deviceId, {
+        powerW: message.power ?? null,
+        energyWh: message.energy ?? null,
+        voltage: message.voltage ?? null,
+        current: message.current ?? null,
+        frequency: message.frequency ?? null,
+        powerFactor: message.powerFactor ?? null,
+        timestamp: message.timestamp,
+      });
     });
 
-    socketRef.current.on('energy:alert', (message: { message?: string; threshold?: number; current?: number }) => {
-      const title = 'Alerta de Consumo';
-      const body = message.message || 'Consumo elevado detectado';
-      addNotification({
-        id: `energy-alert-${Date.now()}`,
-        userId: 'system',
-        type: NotificationType.WARNING,
-        title,
-        message: body,
-        read: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+    // ── Sensores (gás, presença) ──────────────────────────────────────────
+    socketRef.current.on('sensor:update', (message: SensorUpdateMessage) => {
+      useTelemetryStore.getState().setSensor(message.deviceId, {
+        kind: message.kind,
+        value: message.value,
+        unit: message.unit,
+        timestamp: message.timestamp,
       });
-      sendPushNotification(title, body);
     });
 
-    // ── Notificações do sistema ───────────────────────────────────────────
-    socketRef.current.on('notification', (message: WebSocketMessage) => {
-      const title = 'Notificação do Sistema';
-      const body = (message.data as any)?.message || 'Nova notificação';
-      addNotification({
-        id: `notification-${Date.now()}`,
-        userId: 'system',
-        type: NotificationType.INFO,
-        title,
-        message: body,
-        read: false,
-        createdAt: message.timestamp,
-        updatedAt: message.timestamp,
+    socketRef.current.on('sensor:alarm', (message: SensorAlarmMessage) => {
+      const { alarm, state, deviceId } = message;
+      const telemetry = useTelemetryStore.getState();
+      if (state === 'cleared' || alarm.clearedAt) {
+        telemetry.setAlarm(deviceId, null);
+        return;
+      }
+      telemetry.setAlarm(deviceId, {
+        id: alarm.id,
+        kind: alarm.kind,
+        level: alarm.level,
+        value: alarm.value,
+        threshold: alarm.threshold,
       });
-      sendPushNotification(title, body);
+      if (state === 'opened' || state === 'escalated') {
+        const name = useDeviceStore.getState().devices[deviceId]?.name ?? 'sensor';
+        const title = alarm.level === 'CRITICAL' ? 'Alarme de gás' : 'Aviso de gás';
+        const body = `${name}: leitura ${alarm.value} acima do limite ${alarm.threshold}`;
+        addNotification({
+          id: `alarm-${alarm.id}-${state}`,
+          userId: 'system',
+          type: alarm.level === 'CRITICAL' ? NotificationType.ERROR : NotificationType.WARNING,
+          title,
+          message: body,
+          read: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+        sendPushNotification(title, body);
+      }
     });
-  }, [updateDevice, updateDeviceStatus, updateDeviceOnline, setWsConnected, addNotification, updateRealtimeEnergy, scheduleReconnect]);
+
+    socketRef.current.on('room:occupancy', (message: { roomId: string; occupied: boolean; timestamp: string }) => {
+      useTelemetryStore.getState().setOccupancy(message.roomId, {
+        occupied: message.occupied,
+        timestamp: message.timestamp,
+      });
+    });
+
+  }, [updateDeviceStatus, updateDeviceOnline, setWsConnected, addNotification, updateRealtimeEnergy, scheduleReconnect]);
 
   const disconnect = useCallback(() => {
     if (reconnectTimerRef.current) {

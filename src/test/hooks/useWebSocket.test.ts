@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useDeviceStore } from '@store/deviceStore';
 import { useUIStore } from '@store/uiStore';
+import { useTelemetryStore } from '@store/telemetryStore';
 import { NotificationType, DeviceStatus } from '@/types';
 
 // ── Mock socket.io-client ─────────────────────────────────────────────────────
@@ -38,6 +39,7 @@ describe('useWebSocket', () => {
     vi.clearAllMocks();
     useDeviceStore.setState({ devices: {}, wsConnected: false });
     useUIStore.setState({ notifications: [], unreadCount: 0 });
+    useTelemetryStore.setState({ energy: {}, sensors: {}, alarms: {}, occupancy: {} });
   });
 
   afterEach(() => {
@@ -100,14 +102,57 @@ describe('useWebSocket', () => {
     expect(useUIStore.getState().realtimeEnergy?.power).toBe(1200);
   });
 
-  it('adds WARNING notification on energy:alert', async () => {
+  it('stores voltage/current from energy:update per device', async () => {
     const { useWebSocket } = await import('@hooks/useWebSocket');
     renderHook(() => useWebSocket());
     await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
 
-    act(() => { fireEvent('energy:alert', { message: 'Consumo alto' }); });
+    act(() => {
+      fireEvent('energy:update', {
+        deviceId: 'd1', power: 150, energy: 0.4, voltage: 220.5, current: 0.68,
+        timestamp: new Date().toISOString(),
+      });
+    });
+    const e = useTelemetryStore.getState().energy['d1'];
+    expect(e.voltage).toBe(220.5);
+    expect(e.current).toBe(0.68);
+    expect(e.powerW).toBe(150);
+  });
 
-    const notifs = useUIStore.getState().notifications;
-    expect(notifs.some((n) => n.type === NotificationType.WARNING && n.title === 'Alerta de Consumo')).toBe(true);
+  it('opens and clears a gas alarm, notifying once on open', async () => {
+    const { useWebSocket } = await import('@hooks/useWebSocket');
+    renderHook(() => useWebSocket());
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+
+    const alarm = { id: 'a1', deviceId: 'g1', kind: 'GAS_MQ2', level: 'CRITICAL', value: 1900, peakValue: 1900, threshold: 1800, startedAt: '' };
+    act(() => { fireEvent('sensor:alarm', { state: 'opened', alarm, deviceId: 'g1' }); });
+    expect(useTelemetryStore.getState().alarms['g1']?.level).toBe('CRITICAL');
+    expect(useUIStore.getState().notifications.some((n) => n.type === NotificationType.ERROR)).toBe(true);
+
+    act(() => { fireEvent('sensor:alarm', { state: 'cleared', alarm: { ...alarm, clearedAt: 'x' }, deviceId: 'g1' }); });
+    expect(useTelemetryStore.getState().alarms['g1']).toBeUndefined();
+  });
+
+  it('tracks room occupancy and sensor readings', async () => {
+    const { useWebSocket } = await import('@hooks/useWebSocket');
+    renderHook(() => useWebSocket());
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+
+    const ts = new Date().toISOString();
+    act(() => {
+      fireEvent('room:occupancy', { roomId: 'r1', occupied: true, timestamp: ts });
+      fireEvent('sensor:update', { deviceId: 'g1', roomId: 'r1', kind: 'GAS_MQ135', value: 640, unit: 'adc', timestamp: ts });
+    });
+    expect(useTelemetryStore.getState().occupancy['r1']?.occupied).toBe(true);
+    expect(useTelemetryStore.getState().sensors['g1']?.value).toBe(640);
+  });
+
+  it('does not listen to events the backend never emits', async () => {
+    const { useWebSocket } = await import('@hooks/useWebSocket');
+    renderHook(() => useWebSocket());
+    expect(Object.keys(eventHandlers)).not.toEqual(expect.arrayContaining(['device:update']));
+    for (const dead of ['device:update', 'energy:alert', 'notification']) {
+      expect(eventHandlers[dead]).toBeUndefined();
+    }
   });
 });

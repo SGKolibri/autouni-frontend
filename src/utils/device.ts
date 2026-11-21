@@ -90,3 +90,10 @@ export const buildDeviceStats = (devices: Device[]): DeviceStats => {
     byType,
   };
 };
+
+/**
+ * Critério único de "online" em todas as telas: o campo `online` do backend,
+ * mantido pelas mensagens MQTT e pelo LWT do nó (e atualizado ao vivo por
+ * `device:online`). Não se deduz conectividade de `status` nem de `lastSeen`.
+ */
+export const isDeviceOnline = (device: Pick<Device, 'online'>): boolean => device.online === true;
