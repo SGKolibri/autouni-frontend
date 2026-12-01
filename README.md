@@ -478,6 +478,22 @@ npm i -g vercel
 vercel --prod
 ```
 
+O Vercel detecta o Vite sozinho (build `npm run build`, saída `dist/`), e o
+`vercel.json` já faz o fallback de rotas para o `index.html`. Antes do primeiro
+deploy, configure em **Project → Settings → Environment Variables**
+(ambiente *Production*):
+
+| Variável | Valor |
+|---|---|
+| `VITE_API_URL` | `https://autouni-api.onrender.com` (sem `/api`) |
+| `VITE_WS_URL` | `https://autouni-api.onrender.com` (sem `/api`; vira `wss://` sozinho) |
+
+Detalhes em [.env.production.example](.env.production.example). O build no
+Vercel falha se elas faltarem, apontarem para localhost ou não forem https.
+Depois do primeiro deploy, coloque a URL do site (`https://<projeto>.vercel.app`)
+em `FRONTEND_ORIGIN` no Render (autouni-api → Environment); senão o CORS
+bloqueia o login.
+
 ### Netlify
 
 ```bash
