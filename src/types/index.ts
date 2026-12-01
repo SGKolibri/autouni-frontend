@@ -31,6 +31,14 @@ export interface LoginResponse {
 export interface LoginCredentials {
   email: string;
   password: string;
+  /** Slug da organização. Só é exigido quando o e-mail e a senha valem em mais de uma. */
+  organization?: string;
+}
+
+/** Organização oferecida pelo backend quando o login é ambíguo (400). */
+export interface LoginOrganizationOption {
+  slug: string;
+  name: string;
 }
 
 export interface RegisterCredentials {
