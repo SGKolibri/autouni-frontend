@@ -2,7 +2,8 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useDeviceStore } from '@store/deviceStore';
 import { useUIStore } from '@store/uiStore';
-import { DeviceUpdateMessage, Notification, NotificationType, SensorAlarm, SensorKind } from '@/types';
+// `AppNotification`: o nome `Notification` é a API do navegador, usada abaixo como valor.
+import { DeviceUpdateMessage, Notification as AppNotification, NotificationType, SensorAlarm, SensorKind } from '@/types';
 import { useTelemetryStore } from '@store/telemetryStore';
 
 interface EnergyUpdateMessage {
@@ -183,7 +184,7 @@ export const useWebSocket = () => {
     });
 
     // ── Notificações salvas no backend (alarmes, relatórios, etc.) ────────
-    socketRef.current.on('notification:new', (notification: Notification) => {
+    socketRef.current.on('notification:new', (notification: AppNotification) => {
       addNotification(notification);
       sendPushNotification(notification.title, notification.message);
     });
