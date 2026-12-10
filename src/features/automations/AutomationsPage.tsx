@@ -10,15 +10,6 @@ import {
   Chip,
   Switch,
   IconButton,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Divider,
 } from '@mui/material';
 import {
@@ -34,6 +25,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import apiService from '@services/api';
 import { Automation, AutomationStats, TriggerType } from '@/types';
 import { AutomationTypePieChart, TopAutomationsChart, AutomationExecutionsChart } from '@components/charts/AutomationCharts';
+import AutomationDialog from './AutomationDialog';
+import { describeTrigger } from './automationForm';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -60,7 +53,7 @@ const AutomationsPage = () => {
 
   const toggleAutomationMutation = useMutation({
     mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
-      const response = await apiService.patch(`/automations/${id}`, { enabled });
+      const response = await apiService.patch(`/automations/${id}/toggle`, { enabled });
       return response.data;
     },
     onSuccess: () => {
@@ -101,20 +94,7 @@ const AutomationsPage = () => {
     runAutomationMutation.mutate(id);
   };
 
-  const getTriggerLabel = (automation: Automation) => {
-    if (automation.triggerType === TriggerType.SCHEDULE && automation.cron) {
-      return `Agendado: ${automation.cron}`;
-    }
-    if (automation.triggerType === TriggerType.CONDITION && automation.condition) {
-      try {
-        const cond = JSON.parse(automation.condition);
-        return `Condição: ${cond.field || ''} ${cond.operator || ''} ${cond.value || ''}`;
-      } catch {
-        return `Condição: ${automation.condition}`;
-      }
-    }
-    return 'Manual';
-  };
+  const getTriggerLabel = (automation: Automation) => describeTrigger(automation);
 
   const getTriggerIcon = (type: TriggerType) => {
     const icons = {
@@ -308,97 +288,14 @@ const AutomationsPage = () => {
         </Box>
       )}
 
-      {/* Create/Edit Dialog */}
-      <Dialog
+      <AutomationDialog
         open={createDialogOpen || !!selectedAutomation}
+        automation={selectedAutomation}
         onClose={() => {
           setCreateDialogOpen(false);
           setSelectedAutomation(null);
         }}
-        maxWidth="md"
-        fullWidth
-      >
-        <DialogTitle>
-          {selectedAutomation ? 'Editar Automação' : 'Nova Automação'}
-        </DialogTitle>
-        <DialogContent>
-          <Box sx={{ pt: 2 }}>
-            <TextField
-              label="Nome"
-              fullWidth
-              margin="normal"
-              required
-            />
-            <TextField
-              label="Descrição"
-              fullWidth
-              margin="normal"
-              multiline
-              rows={2}
-            />
-
-            <Typography variant="subtitle2" sx={{ mt: 3, mb: 2 }}>
-              Gatilho
-            </Typography>
-
-            <FormControl fullWidth margin="normal">
-              <InputLabel>Tipo de Gatilho</InputLabel>
-              <Select label="Tipo de Gatilho" defaultValue="schedule">
-                <MenuItem value="schedule">Agendamento</MenuItem>
-                <MenuItem value="condition">Condição</MenuItem>
-                <MenuItem value="manual">Manual</MenuItem>
-              </Select>
-            </FormControl>
-
-            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
-              <Box sx={{ flex: 1 }}>
-                <TextField
-                  label="Horário"
-                  type="time"
-                  fullWidth
-                  margin="normal"
-                  InputLabelProps={{ shrink: true }}
-                />
-              </Box>
-              <Box sx={{ flex: 1 }}>
-                <FormControl fullWidth margin="normal">
-                  <InputLabel>Dias da Semana</InputLabel>
-                  <Select label="Dias da Semana" multiple defaultValue={[1, 2, 3, 4, 5]}>
-                    <MenuItem value={0}>Domingo</MenuItem>
-                    <MenuItem value={1}>Segunda</MenuItem>
-                    <MenuItem value={2}>Terça</MenuItem>
-                    <MenuItem value={3}>Quarta</MenuItem>
-                    <MenuItem value={4}>Quinta</MenuItem>
-                    <MenuItem value={5}>Sexta</MenuItem>
-                    <MenuItem value={6}>Sábado</MenuItem>
-                  </Select>
-                </FormControl>
-              </Box>
-            </Box>
-
-            <Typography variant="subtitle2" sx={{ mt: 3, mb: 2 }}>
-              Ações
-            </Typography>
-
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <Button variant="outlined" startIcon={<Add />} fullWidth>
-                Adicionar Ação
-              </Button>
-            </Box>
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => {
-            setCreateDialogOpen(false);
-            setSelectedAutomation(null);
-          }}>
-            Cancelar
-          </Button>
-          <Button variant="contained">
-            Salvar
-          </Button>
-        </DialogActions>
-      </Dialog>
+      />
     </Box>
   );
 };
