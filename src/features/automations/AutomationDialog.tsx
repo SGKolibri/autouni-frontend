@@ -374,9 +374,10 @@ const AutomationDialog = ({ open, automation, onClose }: AutomationDialogProps) 
           )}
 
           <FormControlLabel
-            sx={{ mt: 2 }}
+            sx={{ mt: 2, ml: 0 }}
+            labelPlacement="start"
             control={<Switch checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />}
-            label="Ativa"
+            label="Automação Ativa"
           />
 
           {error && (
