@@ -34,6 +34,7 @@ import { Device, DeviceType, DeviceStatus, DeviceControlResponse, Room } from "@
 import { useDeviceStore } from "@store/deviceStore";
 import { isDeviceOnline, normalizeDeviceStatus } from "@utils/device";
 import DeviceTelemetry from "./DeviceTelemetry";
+import AcTemperatureControl from "./AcTemperatureControl";
 import RoomOccupancyChip from "./RoomOccupancyChip";
 import RoomDialog from "./RoomDialog";
 import ConfirmDialog from "@components/common/ConfirmDialog";
@@ -69,14 +70,17 @@ const RoomDetailPage = () => {
       deviceId,
       command,
       value,
+      temperature,
     }: {
       deviceId: string;
       command: string;
       value?: any;
+      temperature?: number;
     }) => {
       const response = await apiService.post<DeviceControlResponse>(`/devices/${deviceId}/control`, {
         command,
         value,
+        ...(temperature !== undefined ? { temperature } : {}),
       });
       return response.data;
     },
@@ -421,6 +425,20 @@ const RoomDetailPage = () => {
                 </Box>
 
                 <DeviceTelemetry device={device} />
+
+                {device.type === DeviceType.AC && (
+                  <AcTemperatureControl
+                    device={device}
+                    disabled={!isOnline || deviceControlMutation.isPending}
+                    onApply={(temperature) =>
+                      deviceControlMutation.mutate({
+                        deviceId: device.id,
+                        command: "on",
+                        temperature,
+                      })
+                    }
+                  />
+                )}
 
                 {/* Device Metadata */}
                 {device.metadata && (

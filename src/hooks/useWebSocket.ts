@@ -1,4 +1,5 @@
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useContext, useEffect, useRef, useCallback, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
 import { useDeviceStore } from '@store/deviceStore';
 import { useUIStore } from '@store/uiStore';
@@ -53,6 +54,11 @@ export const useWebSocket = () => {
   const reconnectAttemptRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [wsError, setWsError] = useState<string | null>(null);
+  // Contexto opcional: fora de um QueryClientProvider (testes do hook) fica
+  // undefined e a invalidação é pulada. Em ref para não recriar o connect.
+  const queryClient = useContext(QueryClientContext);
+  const queryClientRef = useRef(queryClient);
+  queryClientRef.current = queryClient;
 
   const updateDeviceStatus = useDeviceStore((state) => state.updateDeviceStatus);
   const updateDeviceOnline = useDeviceStore((state) => state.updateDeviceOnline);
@@ -113,10 +119,14 @@ export const useWebSocket = () => {
       if (message.status) {
         updateDeviceStatus(message.deviceId, normalizeDeviceStatus(message.status));
       }
+      // Telas que leem a sala pela API (RoomDetailPage) recarregam o estado
+      // confirmado pelo aparelho, inclusive a temperatura.
+      queryClientRef.current?.invalidateQueries({ queryKey: ['rooms'] });
     });
 
     socketRef.current.on('device:online', (message: { deviceId: string; online: boolean }) => {
       updateDeviceOnline(message.deviceId, message.online);
+      queryClientRef.current?.invalidateQueries({ queryKey: ['rooms'] });
 
       if (!message.online) {
         const title = 'Dispositivo Offline';
